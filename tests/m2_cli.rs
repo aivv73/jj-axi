@@ -464,3 +464,57 @@ fn invalid_bookmark_rewritability_and_readiness_use_structured_errors() {
     );
     assert!(empty.contains("reasons[1]: empty_description"));
 }
+
+fn add_remote(directory: &Path, name: &str, remote: &Path) {
+    let remote = remote.to_str().expect("remote path is UTF-8");
+    let output = run_jj(directory, &["git", "remote", "add", name, remote]);
+    assert!(
+        output.status.success(),
+        "jj git remote add failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn finish_remote_flag_publishes_to_named_remote_without_git_push_config() {
+    let directory = repository();
+    let github = bare_remote();
+    let gitlab = bare_remote();
+    // Two remotes and no git.push: the old fallback picked a hardcoded remote.
+    add_remote(directory.path(), "github", github.path());
+    add_remote(directory.path(), "gitlab", gitlab.path());
+    successful_output(
+        directory.path(),
+        &["describe", "@", "--message", "publish to named remote"],
+    );
+
+    let first = successful_output(
+        directory.path(),
+        &["finish", "@", "--bookmark", "feature", "--remote", "github"],
+    );
+    assert!(first.contains("publication:\n    status: complete"));
+    assert!(first.contains("bookmark: feature"));
+    assert!(first.contains("remote: github"));
+    assert!(show_ref(github.path(), "feature"), "finish must push to github");
+    assert!(
+        !show_ref(gitlab.path(), "feature"),
+        "gitlab must stay untouched when --remote names github"
+    );
+
+    let second = successful_output(
+        directory.path(),
+        &["finish", "@", "--bookmark", "feature", "--remote", "gitlab"],
+    );
+    assert!(second.contains("remote: gitlab"));
+    assert!(
+        show_ref(gitlab.path(), "feature"),
+        "finish must push to gitlab"
+    );
+
+    // Without --remote the legacy fallback still reports the structured error.
+    let error = assert_error(
+        run_axi(directory.path(), &["finish", "@", "--bookmark", "feature"]),
+        "remote_not_found",
+    );
+    assert!(error.contains("remote: origin"));
+}

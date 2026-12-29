@@ -144,12 +144,14 @@ bookmark or infers one from context.
 When --message is omitted, the stored description must be non-empty. Description
 and bookmark updates are one local operation committed before push. A push
 failure returns a structured partial result and retains that local desired state.
-Inspect partial state before retrying. The publication remote is git.push,
+Inspect partial state before retrying. Use --remote to select an explicit
+publication remote. Otherwise the publication remote is git.push,
 otherwise the sole configured remote, otherwise origin.
 
 Examples:
   jj-axi finish <change>
-  jj-axi finish <change> --bookmark feature-name"#;
+  jj-axi finish <change> --bookmark feature-name
+  jj-axi finish <change> --bookmark feature-name --remote origin"#;
 
 const BOOKMARK_PUSH_HELP: &str = r#"Publish one existing local bookmark with readiness and lease protection.
 
@@ -187,6 +189,7 @@ pub enum CommandInput {
         change: String,
         message: Option<String>,
         bookmark: Option<String>,
+        remote: Option<String>,
     },
     Inspect,
     Log {
@@ -320,6 +323,8 @@ enum Command {
         message: Option<String>,
         #[arg(long)]
         bookmark: Option<String>,
+        #[arg(long)]
+        remote: Option<String>,
     },
     /// Print a structured snapshot of the current repository state.
     Inspect,
@@ -494,10 +499,12 @@ where
                 change,
                 message,
                 bookmark,
+                remote,
             } => CommandInput::Finish {
                 change,
                 message,
                 bookmark,
+                remote,
             },
             Command::Inspect => CommandInput::Inspect,
             Command::Log {

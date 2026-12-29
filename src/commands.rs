@@ -138,11 +138,17 @@ async fn execute(command: CommandInput, cwd: &Path) -> Result<Response, AppError
             change,
             message,
             bookmark,
+            remote,
         } => Ok(Response {
             kind: ResponseKind::Finish,
             data: ResponseData::Finish(
                 bridge
-                    .finish_change(&change, message.as_deref(), bookmark.as_deref())
+                    .finish_change(
+                        &change,
+                        message.as_deref(),
+                        bookmark.as_deref(),
+                        remote.as_deref(),
+                    )
                     .await?,
             ),
         }),
