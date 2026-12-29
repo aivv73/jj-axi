@@ -1454,13 +1454,14 @@ impl JjBridge {
         revision: &str,
         message: Option<&str>,
         bookmark: Option<&str>,
+        remote: Option<&str>,
     ) -> Result<FinishData, AppError> {
         let target = self.resolve_one(revision).await?;
         let change_id = target.change_id().clone();
         let change_id_string = change_id.to_string();
 
         let bookmark_context = if let Some(bookmark) = bookmark {
-            Some(self.prepare_bookmark(bookmark, &target).await?)
+            Some(self.prepare_bookmark(bookmark, remote, &target).await?)
         } else {
             None
         };
@@ -2913,6 +2914,7 @@ impl JjBridge {
     async fn prepare_bookmark(
         &self,
         bookmark: &str,
+        remote: Option<&str>,
         target: &Commit,
     ) -> Result<BookmarkContext, AppError> {
         let name = parse_bookmark_name(bookmark).map_err(|_| AppError::InvalidArgument {
@@ -2920,7 +2922,7 @@ impl JjBridge {
             constraint: "valid_bookmark_name",
         })?;
         let remote = self
-            .select_publication_remote(None)
+            .select_publication_remote(remote)
             .map_err(|error| match error {
                 AppError::RemoteNotFound { remote } => AppError::FinishPublicationRemoteNotFound {
                     remote,
